@@ -3,8 +3,9 @@
 # ============================================================
 
 import streamlit as st
-import json
 from typing import TypedDict, Dict, Any
+
+from app_utils import calculate_overall_risk, get_risk_color, parse_agent_response
 
 # ============================================================
 # PAGE CONFIG
@@ -208,16 +209,7 @@ def create_agent_node(agent_name, llm, retriever):
         response = qa.invoke({"query": prompt})
         text = response.get("result", "")
 
-        try:
-            cleaned = text.strip().replace("```json", "").replace("```", "")
-            result = json.loads(cleaned)
-        except:
-            result = {
-                "risk_score": 50,
-                "risk_level": "Medium",
-                "findings": [text],
-                "recommendations": ["Manual review required"]
-            }
+        result = parse_agent_response(text)
 
         state["results"][agent_name] = result
         return state
@@ -247,15 +239,6 @@ def build_graph(llm, retriever):
 # ============================================================
 # UI HELPERS
 # ============================================================
-def get_risk_color(score):
-    if score < 30:
-        return "#10B981"
-    if score < 60:
-        return "#F59E0B"
-    if score < 80:
-        return "#EF4444"
-    return "#991B1B"
-
 def display_risk_card(agent, data):
     score = data.get("risk_score", 0)
     color = get_risk_color(score)
@@ -315,8 +298,7 @@ if run:
     st.success("Analysis Completed!")
 
     # Overall score
-    scores = [v.get("risk_score", 0) for v in result["results"].values()]
-    overall = sum(scores) / len(scores) if scores else 0
+    overall = calculate_overall_risk(result["results"])
 
     st.subheader(f"📊 Overall Risk: {overall:.1f}%")
 
